@@ -91,10 +91,9 @@ class ConfigWindow(tk.Tk):
             from gui.simulation_window import SimulationWindow
             # 打开模拟运行窗口（模态）
             sim_window = SimulationWindow(self, self.config)
-            self.wait_window(sim_window)   # 等待仿真窗口关闭后再继续
+            self.wait_window(sim_window)  # 等待仿真窗口关闭后再继续
         except Exception as e:
             messagebox.showerror("错误", f"启动仿真失败：{e}")
-
 
 if __name__ == "__main__":
     app = ConfigWindow()

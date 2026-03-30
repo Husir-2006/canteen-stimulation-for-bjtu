@@ -48,17 +48,28 @@ class SimulationWindow(tk.Toplevel):
         self.log("开始离散事件仿真（M/M/c 排队论）...")
         self.log(f"参数：到达率 {self.config['arrival_rate']} 人/分钟 | 窗口 {self.config['num_windows']} 个")
 
-        # 模拟运行（分步更新界面）
-        result_df = self.engine.simulate(self.config, sim_duration_minutes=60)
+        try:
+            result_df = self.engine.simulate(self.config, sim_duration_minutes=60)
 
-        # 仿真结束
-        if self.is_running:
-            self.log("✅ 仿真完成！正在生成统计数据...")
-            self.progress["value"] = 100
-            messagebox.showinfo("仿真完成", f"仿真结束！\n总服务学生：{result_df['total_students_served'].iloc[-1]}人\n平均等待时间：{result_df['avg_waiting_time'].iloc[-1]}分钟")
-            # 后面第4步会跳转到结果界面，现在先返回配置界面
-            self.after(500, self.destroy)
+            if self.is_running:
+                self.log("✅ 仿真完成！正在生成统计数据...")
+                self.progress["value"] = 100
 
+                # 自动打开结果界面
+                self.after(800, lambda: self.show_result_window(result_df))
+        except Exception as e:
+            self.log(f"❌ 仿真出错: {e}")
+            messagebox.showerror("错误", f"仿真过程中发生错误：{e}")
+
+    def show_result_window(self, df):
+        """仿真结束后自动跳转到结果界面"""
+        from gui.result_window import ResultWindow
+        try:
+            result_win = ResultWindow(self.master, df, self.config)
+            self.destroy()   # 关闭当前模拟窗口
+        except Exception as e:
+            messagebox.showerror("错误", f"打开结果界面失败：{e}")
+            self.destroy()
     def toggle_pause(self):
         # 简单实现，后续可扩展
         self.log("⏸ 暂停功能开发中...（当前为演示）")

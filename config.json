@@ -1,0 +1,11 @@
+{
+    "arrival_rate": 20.0,
+    "num_windows": 5,
+    "service_time": 2.0,
+    "seats": 100,
+    "class_end_times": [
+        480,
+        540,
+        600
+    ]
+}
