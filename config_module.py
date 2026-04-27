@@ -18,14 +18,14 @@ def _config_path() -> str:
 CONFIG_FILE = _config_path()
 
 DEFAULT_BUILDINGS = [
-    {"name": "思东", "students": 800, "end_times": [80, 100]},
-    {"name": "思西", "students": 800, "end_times": [80, 100]},
-    {"name": "逸夫", "students": 800, "end_times": [80, 100]},
-    {"name": "思源", "students": 800, "end_times": [60, 80]},
-    {"name": "九教", "students": 800, "end_times": [60, 80]},
-    {"name": "学活", "students": 800, "end_times": [60, 80]},
-    {"name": "机械", "students": 800, "end_times": [60, 80]},
-    {"name": "体育", "students": 800, "end_times": [40, 60]},
+    {"name": "思东", "students": 400, "end_times": [80, 100]},
+    {"name": "思西", "students": 400, "end_times": [80, 100]},
+    {"name": "逸夫", "students": 400, "end_times": [80, 100]},
+    {"name": "思源", "students": 400, "end_times": [60, 80]},
+    {"name": "九教", "students": 400, "end_times": [60, 80]},
+    {"name": "学活", "students": 400, "end_times": [60, 80]},
+    {"name": "机械", "students": 400, "end_times": [60, 80]},
+    {"name": "体育", "students": 400, "end_times": [40, 60]},
 ]
 
 DEFAULT_CANTEENS = [
@@ -38,14 +38,20 @@ DEFAULT_CANTEENS = [
 ]
 
 DEFAULT_CONFIG = {
-    "arrival_rate": 20.0,
-    "service_time": 0.55,
-    "sim_duration_minutes": 90,
-    "peak_multiplier": 1.35,
-    "burst_ratio": 0.35,
-    "tick_sleep": 0.025,
+    "service_time": 0.5,
+    "sim_duration_minutes": 150,
+    "background_rate_lunch_per_canteen": 30.0,
+    "background_rate_after_per_canteen": 12.0,
+    "pre_peak_minutes": 60,
+    "pulse_spread_minutes": 13,
+    "to_canteen_ratio": 0.9,
+    "tick_sleep": 0.02,
     "teaching_buildings": DEFAULT_BUILDINGS,
     "canteens": DEFAULT_CANTEENS,
+    # Legacy fields kept for backward GUI compatibility (engine no longer reads them).
+    "arrival_rate": 20.0,
+    "peak_multiplier": 1.35,
+    "burst_ratio": 0.35,
 }
 
 
@@ -90,7 +96,7 @@ def _normalize_buildings(raw_buildings, fallback_times=None) -> list[dict]:
             return normalized
 
     times = fallback_times or [60, 80]
-    return [{"name": "教学楼A", "students": 800, "end_times": list(times)}]
+    return [{"name": "教学楼A", "students": 400, "end_times": list(times)}]
 
 
 def _normalize_canteens(raw_canteens, fallback_windows=None, fallback_seats=None) -> list[dict]:
@@ -124,10 +130,34 @@ def merge_with_defaults(config: dict | None) -> dict:
         return merged
 
     merged["arrival_rate"] = max(0.1, _to_float(config.get("arrival_rate"), merged["arrival_rate"]))
-    merged["service_time"] = max(0.1, _to_float(config.get("service_time"), merged["service_time"]))
+    merged["service_time"] = max(0.05, _to_float(config.get("service_time"), merged["service_time"]))
     merged["sim_duration_minutes"] = max(
         30,
         _to_int(config.get("sim_duration_minutes"), merged["sim_duration_minutes"]),
+    )
+    merged["background_rate_lunch_per_canteen"] = max(
+        0.0,
+        _to_float(
+            config.get("background_rate_lunch_per_canteen"),
+            merged["background_rate_lunch_per_canteen"],
+        ),
+    )
+    merged["background_rate_after_per_canteen"] = max(
+        0.0,
+        _to_float(
+            config.get("background_rate_after_per_canteen"),
+            merged["background_rate_after_per_canteen"],
+        ),
+    )
+    merged["pre_peak_minutes"] = max(
+        1, _to_int(config.get("pre_peak_minutes"), merged["pre_peak_minutes"])
+    )
+    merged["pulse_spread_minutes"] = max(
+        1, _to_int(config.get("pulse_spread_minutes"), merged["pulse_spread_minutes"])
+    )
+    merged["to_canteen_ratio"] = min(
+        1.0,
+        max(0.0, _to_float(config.get("to_canteen_ratio"), merged["to_canteen_ratio"])),
     )
     merged["peak_multiplier"] = max(
         1.0,
