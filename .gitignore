@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+.claude/
+
+# Simulation outputs
+simulation_report_*.txt
+simulation_timeseries_*.csv
+simulation_canteen_summary_*.csv

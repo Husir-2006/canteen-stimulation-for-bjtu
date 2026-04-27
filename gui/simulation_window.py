@@ -1,81 +1,90 @@
-import tkinter as tk
-from tkinter import ttk, messagebox, scrolledtext
-from simulation_engine import SimulationEngine
+from __future__ import annotations
+
 import threading
+import tkinter as tk
+from tkinter import ttk
+
+from analysis_module import AnalysisModule
+from gui.result_window import ResultWindow
+from simulation_engine import SimulationEngine
+
 
 class SimulationWindow(tk.Toplevel):
+    """Lightweight compatibility runner for older standalone simulation flows."""
+
     def __init__(self, parent, config: dict):
         super().__init__(parent)
-        self.title("北京交通大学就餐仿真系统 - 模拟运行中")
-        self.geometry("900x700")
-        self.config = config
+        self.title("仿真运行")
+        self.geometry("860x560")
+        self.configure(bg="#EDF3FB")
+
+        self.config_data = config
         self.engine = SimulationEngine()
-        self.is_running = True
+        self.analyzer = AnalysisModule()
 
-        # 标题
-        tk.Label(self, text="仿真引擎运行中...", font=("微软雅黑", 18, "bold")).pack(pady=10)
+        card = tk.Frame(self, bg="#FFFFFF", highlightbackground="#D8E2F1", highlightthickness=1)
+        card.pack(fill="both", expand=True, padx=18, pady=18)
 
-        # 进度条
-        self.progress = ttk.Progressbar(self, length=800, mode="determinate")
-        self.progress.pack(pady=10, padx=50)
+        tk.Label(card, text="兼容运行窗口", bg="#FFFFFF", fg="#162033", font=("Segoe UI", 16, "bold")).pack(
+            anchor="w",
+            padx=20,
+            pady=(18, 6),
+        )
+        tk.Label(
+            card,
+            text="这是给旧入口保留的简版运行窗口。推荐直接使用新版主界面获得更完整的动画和结果页。",
+            bg="#FFFFFF",
+            fg="#6E7C93",
+            font=("Segoe UI", 10),
+        ).pack(anchor="w", padx=20)
 
-        # 实时日志
-        tk.Label(self, text="实时日志：", font=("微软雅黑", 12)).pack(anchor="w", padx=50)
-        self.log_text = scrolledtext.ScrolledText(self, height=20, font=("Consolas", 11))
-        self.log_text.pack(pady=10, padx=50, fill="both", expand=True)
+        self.status_var = tk.StringVar(value="准备开始")
+        self.progress = ttk.Progressbar(card, maximum=100)
+        self.progress.pack(fill="x", padx=20, pady=(18, 12))
+        tk.Label(card, textvariable=self.status_var, bg="#FFFFFF", fg="#162033", font=("Segoe UI", 10)).pack(
+            anchor="w",
+            padx=20,
+        )
 
-        # 按钮
-        btn_frame = tk.Frame(self)
-        btn_frame.pack(pady=10)
+        self.log_text = tk.Text(
+            card,
+            height=16,
+            wrap="word",
+            bg="#F5F9FF",
+            fg="#162033",
+            relief="flat",
+            borderwidth=0,
+            font=("Segoe UI", 10),
+            padx=12,
+            pady=12,
+        )
+        self.log_text.pack(fill="both", expand=True, padx=20, pady=(12, 20))
 
-        self.pause_btn = tk.Button(btn_frame, text="⏸ 暂停", width=12, font=("微软雅黑", 12),
-                                   command=self.toggle_pause)
-        self.pause_btn.pack(side="left", padx=10)
+        threading.Thread(target=self._run, daemon=True).start()
 
-        tk.Button(btn_frame, text="❌ 停止并返回", width=15, font=("微软雅黑", 12), bg="#f44336", fg="white",
-                  command=self.stop_simulation).pack(side="left", padx=10)
+    def _run(self):
+        def progress_callback(payload: dict):
+            self.after(0, lambda: self._update_progress(payload))
 
-        # 启动仿真线程（防止界面卡死）
-        self.thread = threading.Thread(target=self.run_simulation, daemon=True)
-        self.thread.start()
+        df, canteens, meta = self.engine.simulate(self.config_data, progress_callback=progress_callback)
+        self.after(0, lambda: self._finish(df, canteens, meta))
 
-    def log(self, message: str):
-        self.log_text.insert(tk.END, message + "\n")
+    def _update_progress(self, payload: dict):
+        self.progress["value"] = payload.get("progress", 0.0)
+        minute = int(payload.get("minute", 0)) + 1
+        duration = int(payload.get("duration", 0))
+        self.status_var.set(f"第 {minute} / {duration} 分钟")
+        if minute == 1 or minute % 10 == 0 or minute == duration:
+            self.log_text.insert(
+                tk.END,
+                f"第 {minute} 分钟：队列 {payload.get('queue_length', 0)} 人，"
+                f"平均等待 {payload.get('avg_waiting_time', 0.0):.2f} 分钟。\n",
+            )
+            self.log_text.see(tk.END)
+
+    def _finish(self, df, canteens, meta):
+        self.status_var.set("仿真完成")
+        self.progress["value"] = 100
+        self.log_text.insert(tk.END, "仿真完成，结果窗口即将打开。\n")
         self.log_text.see(tk.END)
-        self.update_idletasks()
-
-    def run_simulation(self):
-        self.log("开始离散事件仿真（M/M/c 排队论）...")
-        self.log(f"参数：到达率 {self.config['arrival_rate']} 人/分钟 | 窗口 {self.config['num_windows']} 个")
-
-        try:
-            result_df = self.engine.simulate(self.config, sim_duration_minutes=60)
-
-            if self.is_running:
-                self.log("✅ 仿真完成！正在生成统计数据...")
-                self.progress["value"] = 100
-
-                # 自动打开结果界面
-                self.after(800, lambda: self.show_result_window(result_df))
-        except Exception as e:
-            self.log(f"❌ 仿真出错: {e}")
-            messagebox.showerror("错误", f"仿真过程中发生错误：{e}")
-
-    def show_result_window(self, df):
-        """仿真结束后自动跳转到结果界面"""
-        from gui.result_window import ResultWindow
-        try:
-            result_win = ResultWindow(self.master, df, self.config)
-            self.destroy()   # 关闭当前模拟窗口
-        except Exception as e:
-            messagebox.showerror("错误", f"打开结果界面失败：{e}")
-            self.destroy()
-    def toggle_pause(self):
-        # 简单实现，后续可扩展
-        self.log("⏸ 暂停功能开发中...（当前为演示）")
-        messagebox.showinfo("提示", "暂停功能已保留，实际仿真继续运行")
-
-    def stop_simulation(self):
-        self.is_running = False
-        self.log("🛑 仿真已停止")
-        self.destroy()
+        ResultWindow(self, df, self.config_data, canteens, meta)

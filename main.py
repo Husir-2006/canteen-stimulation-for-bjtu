@@ -1,6 +1,8 @@
-from gui.config_window import ConfigWindow
+"""Application entry point for the canteen simulation UI."""
+
+from gui.main_window import MainWindow
+
 
 if __name__ == "__main__":
-    print("🚀 北京交通大学就餐仿真系统启动...")
-    app = ConfigWindow()
+    app = MainWindow()
     app.mainloop()

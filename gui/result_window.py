@@ -1,96 +1,92 @@
+from __future__ import annotations
+
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox, ttk
+
 import pandas as pd
-import matplotlib.pyplot as plt
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
 from analysis_module import AnalysisModule
 
 
 class ResultWindow(tk.Toplevel):
-    def __init__(self, parent, df: pd.DataFrame, config: dict):
+    """Compatibility viewer for callers that still open a standalone result window."""
+
+    def __init__(
+        self,
+        parent,
+        df: pd.DataFrame,
+        config: dict,
+        canteen_records: dict[str, pd.DataFrame] | None = None,
+        meta: dict | None = None,
+    ):
         super().__init__(parent)
-        self.title("北京交通大学就餐仿真系统 - 仿真结果")
-        self.geometry("1100x750")
-        self.df = df
-        self.config = config
+        self.title("仿真结果")
+        self.geometry("1040x720")
+        self.configure(bg="#EDF3FB")
+
         self.analysis = AnalysisModule()
+        self.analysis_result = self.analysis.analyze(df, config, canteen_records or {}, meta or {})
 
-        self.analysis_result = self.analysis.analyze(df, config)
+        card = tk.Frame(self, bg="#FFFFFF", highlightbackground="#D8E2F1", highlightthickness=1)
+        card.pack(fill="both", expand=True, padx=18, pady=18)
 
-        # 标题
-        tk.Label(self, text="仿真结果与优化建议", font=("微软雅黑", 18, "bold")).pack(pady=15)
+        header = tk.Frame(card, bg="#FFFFFF")
+        header.pack(fill="x", padx=20, pady=(18, 10))
+        tk.Label(header, text="仿真结果概览", bg="#FFFFFF", fg="#162033", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        tk.Label(
+            header,
+            text="这是兼容旧接口的简版结果窗口。完整结果建议直接在新版主界面查看。",
+            bg="#FFFFFF",
+            fg="#6E7C93",
+            font=("Segoe UI", 10),
+        ).pack(anchor="w", pady=(6, 0))
 
-        # 左右布局
-        main_frame = tk.Frame(self)
-        main_frame.pack(fill="both", expand=True, padx=20, pady=10)
+        body = tk.Frame(card, bg="#FFFFFF")
+        body.pack(fill="both", expand=True, padx=20, pady=(0, 18))
 
-        # 左侧：统计表格
-        left_frame = tk.Frame(main_frame, width=400)
-        left_frame.pack(side="left", fill="y", padx=(0, 10))
-        tk.Label(left_frame, text="统计数据", font=("微软雅黑", 14)).pack(anchor="w", pady=5)
+        self._build_report_table(body)
+        self._build_summary_text(body)
 
-        self.create_stats_table(left_frame)
+        ttk.Button(body, text="导出报告", command=self.export_report).pack(anchor="e", pady=(12, 0))
 
-        # 右侧：图表
-        right_frame = tk.Frame(main_frame)
-        right_frame.pack(side="right", fill="both", expand=True)
-        tk.Label(right_frame, text="等待时间与队列长度变化", font=("微软雅黑", 14)).pack(anchor="w", pady=5)
+    def _build_report_table(self, parent):
+        wrapper = tk.Frame(parent, bg="#FFFFFF")
+        wrapper.pack(fill="x")
 
-        self.create_plot(right_frame)
+        tree = ttk.Treeview(wrapper, columns=("metric", "value"), show="headings", height=10)
+        tree.heading("metric", text="指标")
+        tree.heading("value", text="结果")
+        tree.column("metric", width=260, anchor="w")
+        tree.column("value", width=220, anchor="center")
+        tree.pack(side="left", fill="x", expand=True)
 
-        # 优化建议区域
-        suggest_frame = tk.Frame(self)
-        suggest_frame.pack(fill="x", padx=20, pady=15)
-        tk.Label(suggest_frame, text="优化建议", font=("微软雅黑", 14, "bold"), fg="blue").pack(anchor="w")
+        scrollbar = ttk.Scrollbar(wrapper, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
 
-        text = tk.Text(suggest_frame, height=6, font=("微软雅黑", 11))
-        text.pack(fill="x", pady=5)
-        text.insert("1.0", self.analysis_result["summary"])
-        text.config(state="disabled")
-
-        # 底部按钮
-        btn_frame = tk.Frame(self)
-        btn_frame.pack(pady=15)
-
-        tk.Button(btn_frame, text="📊 导出报告", width=15, height=2, bg="#4CAF50", fg="white",
-                  command=self.export_report).pack(side="left", padx=10)
-
-        tk.Button(btn_frame, text="🔄 重新配置", width=15, height=2,
-                  command=self.back_to_config).pack(side="left", padx=10)
-
-        tk.Button(btn_frame, text="❌ 关闭", width=15, height=2, bg="#f44336", fg="white",
-                  command=self.destroy).pack(side="left", padx=10)
-
-    def create_stats_table(self, parent):
-        tree = ttk.Treeview(parent, columns=("指标", "数值"), show="headings", height=10)
-        tree.heading("指标", text="指标")
-        tree.heading("数值", text="数值")
-        tree.column("指标", width=180)
-        tree.column("数值", width=150)
-        tree.pack(pady=5)
-
-        for key, value in self.analysis_result["report"].items():
+        for key, value in self.analysis_result.get("report", {}).items():
             tree.insert("", "end", values=(key, value))
 
-    def create_plot(self, parent):
-        fig, ax = plt.subplots(figsize=(7, 5))
-        ax.plot(self.df["time"], self.df["avg_waiting_time"], label="平均等待时间", color="red", linewidth=2)
-        ax.plot(self.df["time"], self.df["queue_length"], label="队列长度", color="blue", linewidth=2)
-        ax.set_xlabel("仿真时间 (分钟)")
-        ax.set_ylabel("数值")
-        ax.set_title("就餐过程动态变化")
-        ax.legend()
-        ax.grid(True, alpha=0.3)
+    def _build_summary_text(self, parent):
+        wrapper = tk.Frame(parent, bg="#F5F9FF")
+        wrapper.pack(fill="both", expand=True, pady=(16, 0))
 
-        canvas = FigureCanvasTkAgg(fig, parent)
-        canvas.draw()
-        canvas.get_tk_widget().pack(fill="both", expand=True)
+        text = tk.Text(
+            wrapper,
+            height=10,
+            wrap="word",
+            bg="#F5F9FF",
+            fg="#162033",
+            relief="flat",
+            borderwidth=0,
+            font=("Segoe UI", 10),
+            padx=12,
+            pady=12,
+        )
+        text.insert("1.0", self.analysis_result.get("summary", "暂无建议"))
+        text.configure(state="disabled")
+        text.pack(fill="both", expand=True)
 
     def export_report(self):
         filename = self.analysis.save_report(self.analysis_result)
-        messagebox.showinfo("导出成功", f"报告已保存为：\n{filename}")
-
-    def back_to_config(self):
-        self.destroy()
-        # 返回到配置界面（如果需要更复杂逻辑可扩展）
-        messagebox.showinfo("返回", "已返回配置界面，可重新设置参数")
+        messagebox.showinfo("导出成功", f"报告已生成：\n{filename}")
