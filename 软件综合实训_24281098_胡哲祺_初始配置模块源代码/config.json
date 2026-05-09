@@ -1,0 +1,111 @@
+{
+    "service_time": 0.5,
+    "sim_duration_minutes": 150,
+    "background_rate_lunch_per_canteen": 10.0,
+    "background_rate_after_per_canteen": 3.0,
+    "pre_peak_minutes": 60,
+    "pulse_spread_minutes": 13,
+    "to_canteen_ratio": 0.9,
+    "tick_sleep": 0.02,
+    "teaching_buildings": [
+        {
+            "name": "思东",
+            "students": 400,
+            "end_times": [
+                80,
+                85
+            ]
+        },
+        {
+            "name": "思西",
+            "students": 800,
+            "end_times": [
+                80,
+                85
+            ]
+        },
+        {
+            "name": "逸夫",
+            "students": 800,
+            "end_times": [
+                80,
+                85
+            ]
+        },
+        {
+            "name": "思源",
+            "students": 300,
+            "end_times": [
+                60,
+                65
+            ]
+        },
+        {
+            "name": "九教",
+            "students": 350,
+            "end_times": [
+                60,
+                65
+            ]
+        },
+        {
+            "name": "学活",
+            "students": 100,
+            "end_times": [
+                60,
+                65
+            ]
+        },
+        {
+            "name": "机械",
+            "students": 400,
+            "end_times": [
+                60,
+                65
+            ]
+        },
+        {
+            "name": "体育",
+            "students": 600,
+            "end_times": [
+                40,
+                60
+            ]
+        }
+    ],
+    "canteens": [
+        {
+            "name": "学活食堂",
+            "seats": 3000,
+            "windows": 45
+        },
+        {
+            "name": "明湖餐厅",
+            "seats": 1100,
+            "windows": 32
+        },
+        {
+            "name": "学四食堂",
+            "seats": 600,
+            "windows": 20
+        },
+        {
+            "name": "嘉园餐厅",
+            "seats": 350,
+            "windows": 10
+        },
+        {
+            "name": "东区食堂",
+            "seats": 500,
+            "windows": 20
+        },
+        {
+            "name": "学苑餐厅",
+            "seats": 450,
+            "windows": 16
+        }
+    ],
+    "arrival_rate": 20.0,
+    "peak_multiplier": 1.35,
+    "burst_ratio": 0.35
+}

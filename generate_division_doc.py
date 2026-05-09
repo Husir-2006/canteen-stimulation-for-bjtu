@@ -166,13 +166,18 @@ add_para("3. 主窗口与流程框架（gui/main_window.py、main.py）")
 add_para("① 搭建程序入口与三界面跳转框架：配置 → 模拟运行 ↔ 结果展示 → 配置（循环）。", indent_chars=2)
 add_para("② 全局异常处理与启动信息输出。", indent_chars=2)
 
-add_para("4. 项目统筹与集成")
+add_para("4. UI 风格统一升级")
+add_para("① 参考 Mobbin（mobbin.com）与 designerup.co 的设计趋势，定义新拟物主义（Neumorphism）+ Flat 双风格的全局色板（bg #E8ECF1 / accent #3B82F6 / shadow #C7CDD6）。", indent_chars=2)
+add_para("② 重写 _make_card 为“深阴影 + 浅高光 + 白卡”三层嵌套结构，模拟柔光阴影下的浮起效果。", indent_chars=2)
+add_para("③ 统一 ttk Accent / Soft / Danger 按钮风格、SegmentedControl 灰底白卡、Treeview 表格、matplotlib 图表配色。", indent_chars=2)
+
+add_para("5. 项目统筹与集成")
 add_para("① 牵头模块联调与集成测试，统一代码风格（PEP8）。", indent_chars=2)
-add_para("② 维护 Git 仓库（master 分支合并、版本 tag）。", indent_chars=2)
+add_para("② 维护 Git 仓库（master 分支合并、版本 tag），并把 GUI 拆成 mixin 文件降低多人协作冲突。", indent_chars=2)
 add_para("③ 维护项目根目录 requirements.txt，锁定 pandas / numpy / matplotlib 等第三方依赖版本范围，方便他人一键 pip install -r requirements.txt 复现环境。", indent_chars=2)
 add_para("④ 撰写《03_开发阶段小组沟通交流记录》《03_小组开发任务划分说明》两份团队文档，并按规范完成开发阶段的其他统筹工作。", indent_chars=2)
 
-add_para("5. 个人交付物")
+add_para("6. 个人交付物")
 add_para("软件综合实训_24281098_胡哲祺_初始配置模块源代码.rar", indent_chars=2)
 add_para("《软件综合实训_24281098_胡哲祺_单元测试报告》", indent_chars=2)
 add_para("《软件综合实训_24281098_胡哲祺_开发阶段实训报告》", indent_chars=2)
@@ -185,10 +190,11 @@ add_para("① 实现 analyze(data) 接口：接收仿真引擎输出的 Pandas D
 add_para("② 统计指标计算：平均等待时间、最大等待时间、窗口利用率、瓶颈窗口识别、空位利用率等。", indent_chars=2)
 add_para("③ 优化建议生成逻辑：基于阈值规则给出“建议增加 N 个窗口”“建议错峰下课调整 X 分钟”等可执行建议。", indent_chars=2)
 
-add_para("2. 结果展示界面（gui/result_window.py）")
+add_para("2. 结果展示界面（gui/_result_mixin.py、gui/result_window.py）")
 add_para("① 左右布局：左侧表格显示统计数据，右侧嵌入 matplotlib 图表。", indent_chars=2)
-add_para("② 图表实现：等待时间曲线、食堂负载热力图，并通过 matplotlib_rc.py 完成中文字体与样式配置。", indent_chars=2)
+add_para("② 图表实现：等待时间曲线、食堂负载热力图、各食堂峰值排队对比，并通过 matplotlib_rc.py 完成中文字体与样式配置。", indent_chars=2)
 add_para("③ 底部按钮：“导出报告”（PDF 输出）、“优化建议”（弹出窗口显示）、“重新配置”（返回配置界面）。", indent_chars=2)
+add_para("④ 新增「指标说明」卡片：把 12 条术语（基础到达 / 下课爆发 / 总队列 / 平均等待 / 最近等待 / 窗口利用率 / 座位饱和度 / 累计完成 / 累计到达 / 最拥挤食堂 / 散客 / 下课脉冲）以 chip 样式两列排列，每条带英文字段名与详细解释，方便对照 CSV。", indent_chars=2)
 
 add_para("3. 单元测试")
 add_para("① 使用 mock 数据构造典型仿真输出，验证统计计算正确性。", indent_chars=2)
@@ -204,10 +210,11 @@ add_para("《软件综合实训_24281112_温豪杰_开发阶段实训报告》",
 add_heading("(三）杨大松（24281118）—— 仿真引擎模块负责人", level=2)
 
 add_para("1. 仿真引擎模块（simulation_engine.py）")
-add_para("① 基于 M/M/c 排队论模型实现离散事件模拟主循环。", indent_chars=2)
-add_para("② 模拟学生到达 → 排队 → 就餐 → 离开的完整生命周期。", indent_chars=2)
-add_para("③ 实现 simulate(params) 接口：输入配置字典，输出按时间步的排队长度、等待时间、窗口利用率、空位数、学生流动路径，统一以 Pandas DataFrame 返回。", indent_chars=2)
-add_para("④ 模块内部按职责再拆分为 ArrivalGenerator（按泊松分布生成到达事件）和 SimEngine（事件队列驱动主循环）两个子类，提升可测试性与后续接入第三方仿真库（如 simpy）的扩展性。", indent_chars=2)
+add_para("① 基于 M/M/c 排队论模型实现离散事件模拟主循环，每窗口每 tick 内 while 榨干空闲时间，支持 service_time < 1 分钟的高频服务。", indent_chars=2)
+add_para("② 实现真实场景化的到达模型：散客分两档（下课前 60 分钟集中到达 + 下课后散客锐减）+ 下课脉冲按 pulse_spread_minutes 在多分钟内均匀扩散，模拟学生陆续从教学楼走到食堂的过程。", indent_chars=2)
+add_para("③ 模拟学生到达 → 排队 → 就餐 → 离开的完整生命周期。", indent_chars=2)
+add_para("④ 实现 simulate(params) 接口：输入配置字典，输出按时间步的排队长度、等待时间、窗口利用率、空位数、学生流动路径，统一以 Pandas DataFrame 返回。", indent_chars=2)
+add_para("⑤ 模块内部按职责拆分为到达生成（ArrivalGenerator）与事件循环（SimEngine）两条逻辑线，提升可测试性与后续接入第三方仿真库（如 simpy）的扩展性。", indent_chars=2)
 
 add_para("2. 模拟运行界面（gui/simulation_window.py）")
 add_para("① 进度条 + 实时日志区（如“t=5min: 队列长度=10”）。", indent_chars=2)
@@ -269,6 +276,10 @@ p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
 r = p.add_run("2026 年 4 月 27 日")
 set_run_font(r, "宋体", 11)
 
-out = "《03_小组开发任务划分说明》.docx"
+import os
+
+out_dir = "过程记录文件"
+os.makedirs(out_dir, exist_ok=True)
+out = os.path.join(out_dir, "《03_小组开发任务划分说明》.docx")
 doc.save(out)
 print("OK:", out)

@@ -16,7 +16,7 @@ class ConfigMixin:
         row = tk.Frame(body, bg=self.colors["bg"])
         row.pack(fill="x")
 
-        basic_card, basic_body = self._make_card(row, "核心参数", "支持高峰放大、下课爆发比例和动画速度调整。")
+        basic_card, basic_body = self._make_card(row, "核心参数", "散客分两档（下课前/下课后），下课人群按脉冲扩散时长均匀涌出。")
         basic_card.pack(side="left", fill="both", expand=True, padx=(0, 8), pady=(0, 12))
         self._build_basic_form(basic_body)
 
@@ -80,7 +80,10 @@ class ConfigMixin:
 
         tk.Label(
             parent,
-            text="提示：动画节奏越小，仿真跑得越快；高峰放大系数越高，峰值会越明显。",
+            text=(
+                "提示：散客率按【每食堂】计算，引擎会自动按食堂数放大；下课脉冲扩散越短、"
+                "队列瞬时越陡；动画节奏越小仿真跑得越快。"
+            ),
             bg=self.colors["surface"], fg=self.colors["muted"],
             font=self.font_small, anchor="w", justify="left",
         ).pack(fill="x", pady=(12, 0))
@@ -261,14 +264,21 @@ class ConfigMixin:
                 return
             buildings = config["teaching_buildings"]
             canteens = config["canteens"]
+            n_canteens = len(canteens)
+            bg_lunch_total = config["background_rate_lunch_per_canteen"] * n_canteens
+            bg_after_total = config["background_rate_after_per_canteen"] * n_canteens
             overview = (
-                f"教学楼 {len(buildings)} 栋，食堂 {len(canteens)} 个，"
+                f"教学楼 {len(buildings)} 栋，食堂 {n_canteens} 个，"
                 f"总下课学生 {sum(b['students'] for b in buildings)} 人，"
                 f"总座位 {sum(c['seats'] for c in canteens)} 个，"
                 f"总窗口 {sum(c['windows'] for c in canteens)} 个。\n"
-                f"基础到达率 {config['arrival_rate']:.2f} 人/分钟，"
-                f"平均服务时长 {config['service_time']:.2f} 分钟/人，"
-                f"仿真时长 {int(config['sim_duration_minutes'])} 分钟。"
+                f"下课前散客 {config['background_rate_lunch_per_canteen']:.1f} 人/分钟/食堂"
+                f"（全系统 {bg_lunch_total:.0f}），"
+                f"下课后 {config['background_rate_after_per_canteen']:.1f} 人/分钟/食堂"
+                f"（全系统 {bg_after_total:.0f}），"
+                f"脉冲扩散 {int(config['pulse_spread_minutes'])} 分钟，"
+                f"服务 {config['service_time']:.2f} 分钟/人，"
+                f"仿真 {int(config['sim_duration_minutes'])} 分钟。"
             )
             self.config_overview_var.set(overview)
             self.header_caption_var.set(overview)

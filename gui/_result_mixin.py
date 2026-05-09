@@ -8,6 +8,35 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
 
+# Term -> short caption + full explanation. Used in metric cards and glossary.
+METRIC_GLOSSARY: list[tuple[str, str, str]] = [
+    ("基础到达", "该分钟新到达食堂的总人数",
+     "minute_arrivals · 当前分钟内进入任意食堂排队的全部人数 = 散客 + 下课脉冲。单位：人/分钟。"),
+    ("下课爆发", "由教学楼下课触发的瞬时学生数",
+     "burst_arrivals · 是基础到达的子集，仅统计教学楼 end_time 触发、按 pulse_spread_minutes 均匀扩散涌出的学生。"),
+    ("总队列", "全食堂排队人数之和（瞬时）",
+     "queue_length · 当前时刻所有食堂队列长度的合计，刻画瞬时拥堵；脉冲期会陡增，10–15 分钟内消化。"),
+    ("平均等待", "已完成学生的平均等待时长",
+     "avg_waiting_time · 从仿真开始至今、所有已完成就餐学生从入队到开始服务的平均时长。单位：分钟。"),
+    ("最近等待", "最近 60 分钟服务学生的平均等待",
+     "recent_waiting_time · 滚动窗口（默认 60 分钟）内被服务学生的平均等待，反映当前体验，对峰值更敏感。"),
+    ("窗口利用率", "正在服务的窗口占比",
+     "window_utilization · 当前正在为学生提供服务的窗口数 ÷ 总窗口数。100% = 满载，长期 100% 即产能不足。"),
+    ("座位饱和度", "队列长度 / 总座位数",
+     "seat_saturation · 占座压力的代理指标，按队列长度除以总座位数，超过 100% 截断。"),
+    ("累计完成", "自仿真开始已完成就餐总人数",
+     "total_students_served · 仿真启动后被服务完毕的学生累加。"),
+    ("累计到达", "自仿真开始已到达总人数",
+     "total_students_arrived · 仿真启动后进入任一食堂的学生累加（含正在排队）。"),
+    ("最拥挤食堂", "当前瞬时排队最长的食堂",
+     "busiest_canteen · 用于实时定位拥堵热点。"),
+    ("散客 background", "非下课时段陆续来吃饭的人",
+     "包括宿舍党、错峰党、教师等。按【每食堂每分钟】配置，下课前/下课后两档。"),
+    ("下课脉冲 pulse", "教学楼下课触发的瞬时学生流",
+     "在 end_time 后的 pulse_spread_minutes 分钟内均匀放出，模拟学生陆续从教学楼走到食堂的过程。"),
+]
+
+
 class ResultMixin:
     """Result page UI and all result rendering / export methods."""
 
@@ -16,7 +45,8 @@ class ResultMixin:
         body = self.result_scroll.inner
 
         self.result_header_card, self.result_header_body = self._make_card(
-            body, "仿真结果总览", "结果区域已经改为完整可滚动布局，右侧滚动条始终可用。"
+            body, "仿真结果总览",
+            "下方依次是：核心指标卡片 → 指标术语说明 → 完整指标清单 → 趋势图 → 优化建议 → 食堂分项 → 分钟级明细。",
         )
         self.result_header_card.pack(fill="x", pady=(0, 12))
         self._build_result_header(self.result_header_body)
@@ -24,19 +54,36 @@ class ResultMixin:
         self.metric_row = tk.Frame(body, bg=self.colors["bg"])
         self.metric_row.pack(fill="x")
 
-        self.report_card, self.report_body = self._make_card(body, "核心指标清单", "全部关键指标都会集中显示在这里。")
-        self.report_card.pack(fill="x", pady=(12, 12))
+        self.glossary_card, self.glossary_body = self._make_card(
+            body, "指标说明",
+            "下方所有图表和表格用到的术语都在这里：每条都标注了内部字段名（如 minute_arrivals），方便对照 CSV 导出。",
+        )
+        self.glossary_card.pack(fill="x", pady=(12, 12))
+        self._render_glossary()
 
-        self.chart_card, self.chart_body = self._make_card(body, "趋势图表", "折线图和对比图都按新的浅玻璃风格重新绘制。")
+        self.report_card, self.report_body = self._make_card(body, "核心指标清单", "全部关键指标都会集中显示在这里。")
+        self.report_card.pack(fill="x", pady=(0, 12))
+
+        self.chart_card, self.chart_body = self._make_card(
+            body, "趋势图表",
+            "上图：平均/最近等待时间随仿真分钟变化；下图：全食堂总队列长度与平均窗口利用率叠加显示。",
+        )
         self.chart_card.pack(fill="both", expand=True, pady=(0, 12))
 
-        self.suggestion_card, self.suggestion_body = self._make_card(body, "优化建议", "建议会基于当前仿真指标自动生成。")
+        self.suggestion_card, self.suggestion_body = self._make_card(
+            body, "优化建议", "基于当前仿真指标自动生成（增减窗口、错峰下课等可执行建议）。"
+        )
         self.suggestion_card.pack(fill="x", pady=(0, 12))
 
-        self.canteen_card, self.canteen_body = self._make_card(body, "食堂分项分析", "展示每个食堂的累计人数、排队峰值和利用率。")
+        self.canteen_card, self.canteen_body = self._make_card(
+            body, "食堂分项分析", "每行一个食堂，包含累计就餐、峰值排队、平均利用率等横向对照指标。"
+        )
         self.canteen_card.pack(fill="x", pady=(0, 12))
 
-        self.detail_card, self.detail_body = self._make_card(body, "分钟级完整明细", "支持滚动查看每一分钟的关键结果，避免信息被截断。")
+        self.detail_card, self.detail_body = self._make_card(
+            body, "分钟级完整明细",
+            "每行 = 一个仿真分钟。列名含义请对照上方【指标说明】卡片，导出 CSV 时使用英文字段名。",
+        )
         self.detail_card.pack(fill="both", expand=True, pady=(0, 16))
 
     def _build_result_header(self, parent):
@@ -98,22 +145,35 @@ class ResultMixin:
             return
         report = self.analysis_result["report"]
         items = [
-            ("平均等待", report.get("平均等待时间", "-"), self.colors["accent"]),
-            ("最大队列", report.get("最大排队长度", "-"), "#4F8CFF"),
-            ("完成率", report.get("整体完成率", "-"), self.colors["accent_alt"]),
-            ("利用率", report.get("平均窗口利用率", "-"), self.colors["warning"]),
+            ("平均等待", report.get("平均等待时间", "-"), self.colors["accent"],
+             "已完成学生从入队到开始服务的平均时长（仿真全程）"),
+            ("最大队列", report.get("最大排队长度", "-"), "#4F8CFF",
+             "全食堂瞬时排队人数之和的历史峰值（脉冲期出现）"),
+            ("完成率", report.get("整体完成率", "-"), self.colors["accent_alt"],
+             "累计完成 ÷ 累计到达，100% = 仿真结束前所有人都吃到了"),
+            ("利用率", report.get("平均窗口利用率", "-"), self.colors["warning"],
+             "仿真全程窗口的平均忙碌占比，越高说明产能越紧张"),
         ]
-        for title, value, tint in items:
-            card = tk.Frame(self.metric_row, bg=self.colors["surface"],
-                            highlightbackground=self.colors["border"], highlightthickness=1)
-            card.pack(side="left", fill="both", expand=True, padx=6, pady=2)
+        for title, value, tint, hint in items:
+            outer = tk.Frame(self.metric_row, bg=self.colors["bg"])
+            outer.pack(side="left", fill="both", expand=True, padx=6, pady=2)
+            shadow_br = tk.Frame(outer, bg=self.colors["shadow"])
+            shadow_br.pack(fill="both", expand=True, padx=(0, 3), pady=(0, 3))
+            highlight_tl = tk.Frame(shadow_br, bg=self.colors["surface_soft"])
+            highlight_tl.pack(fill="both", expand=True, padx=(0, 1), pady=(0, 1))
+            card = tk.Frame(highlight_tl, bg=self.colors["surface"])
+            card.pack(fill="both", expand=True, padx=(1, 0), pady=(1, 0))
+
             tk.Frame(card, bg=tint, height=4).pack(fill="x")
             inner = tk.Frame(card, bg=self.colors["surface"])
-            inner.pack(fill="both", expand=True, padx=18, pady=16)
+            inner.pack(fill="both", expand=True, padx=20, pady=18)
             tk.Label(inner, text=title, bg=self.colors["surface"], fg=self.colors["muted"],
                      font=self.font_small).pack(anchor="w")
             tk.Label(inner, text=value, bg=self.colors["surface"], fg=self.colors["text"],
                      font=self.font_metric).pack(anchor="w", pady=(6, 0))
+            tk.Label(inner, text=hint, bg=self.colors["surface"], fg=self.colors["muted"],
+                     font=self.font_small, wraplength=240, justify="left", anchor="w").pack(
+                anchor="w", fill="x", pady=(8, 0))
 
     def _render_report_table(self):
         if self.analysis_result is None:
@@ -141,12 +201,13 @@ class ResultMixin:
 
     @staticmethod
     def _style_chart_axis(axis) -> None:
-        axis.set_facecolor("#F8FBFF")
-        axis.grid(True, axis="y", alpha=0.18)
+        axis.set_facecolor("#FAFBFC")
+        axis.grid(True, axis="y", alpha=0.22, color="#D1D8E0", linestyle="-", linewidth=0.6)
         axis.spines["top"].set_visible(False)
         axis.spines["right"].set_visible(False)
-        axis.spines["left"].set_color("#D0DAEA")
-        axis.spines["bottom"].set_color("#D0DAEA")
+        axis.spines["left"].set_color("#D1D8E0")
+        axis.spines["bottom"].set_color("#D1D8E0")
+        axis.tick_params(colors="#6B7280", labelsize=9)
 
     def _create_trend_figure(self, df: pd.DataFrame) -> Figure:
         figure = Figure(figsize=(7.2, 4.6), dpi=100, facecolor=self.colors["surface"])
@@ -157,15 +218,15 @@ class ResultMixin:
 
         times = df["time"]
         ax_wait.plot(times, df["avg_waiting_time"], color=self.colors["accent"], linewidth=2.6, label="平均等待")
-        ax_wait.plot(times, df["recent_waiting_time"], color="#6DB6FF", linewidth=1.8, label="最近等待")
-        ax_wait.fill_between(times, df["avg_waiting_time"].to_numpy(), color="#DCEEFF", alpha=0.55)  # type: ignore[arg-type]
+        ax_wait.plot(times, df["recent_waiting_time"], color="#93C5FD", linewidth=1.8, label="最近等待")
+        ax_wait.fill_between(times, df["avg_waiting_time"].to_numpy(), color="#DBEAFE", alpha=0.55)  # type: ignore[arg-type]
         ax_wait.set_title("等待时间趋势", fontsize=12, pad=10)
         ax_wait.set_ylabel("分钟")
         ax_wait.legend(frameon=False, loc="upper left")
 
-        ax_flow.plot(times, df["queue_length"], color="#4A7CFF", linewidth=2.4, label="队列长度")
+        ax_flow.plot(times, df["queue_length"], color=self.colors["accent"], linewidth=2.4, label="队列长度")
         ax_flow.plot(times, df["window_utilization"], color=self.colors["accent_alt"], linewidth=1.8, label="利用率")
-        ax_flow.fill_between(times, df["queue_length"].to_numpy(), color="#E3ECFF", alpha=0.6)  # type: ignore[arg-type]
+        ax_flow.fill_between(times, df["queue_length"].to_numpy(), color="#DBEAFE", alpha=0.6)  # type: ignore[arg-type]
         ax_flow.set_title("队列与利用率趋势", fontsize=12, pad=10)
         ax_flow.set_xlabel("仿真时间 / 分钟")
         ax_flow.set_ylabel("人数 / %")
@@ -182,12 +243,12 @@ class ResultMixin:
             self._style_chart_axis(ax)
 
         names = [item["食堂"] for item in per_canteen]
-        ax_left.bar(names, [item["峰值排队"] for item in per_canteen], color="#CFE3FF", edgecolor="#7CA8FF")
+        ax_left.bar(names, [item["峰值排队"] for item in per_canteen], color="#DBEAFE", edgecolor="#3B82F6")
         ax_left.set_title("各食堂峰值排队", fontsize=12, pad=10)
         ax_left.set_ylabel("人数")
         ax_left.tick_params(axis="x", rotation=32)
 
-        ax_right.bar(names, [item["平均窗口利用率"] for item in per_canteen], color="#DDF5E5", edgecolor="#64C788")
+        ax_right.bar(names, [item["平均窗口利用率"] for item in per_canteen], color="#D1FAE5", edgecolor="#10B981")
         ax_right.set_title("各食堂平均利用率", fontsize=12, pad=10)
         ax_right.set_ylabel("%")
         ax_right.tick_params(axis="x", rotation=32)
@@ -234,6 +295,48 @@ class ResultMixin:
             for widget in container.winfo_children():
                 widget.destroy()
         self._destroy_old_charts()
+
+    def _render_glossary(self):
+        """Render the term-definition list in a 2-column responsive grid."""
+        for widget in self.glossary_body.winfo_children():
+            widget.destroy()
+
+        grid = tk.Frame(self.glossary_body, bg=self.colors["surface"])
+        grid.pack(fill="x")
+        grid.grid_columnconfigure(0, weight=1, uniform="g")
+        grid.grid_columnconfigure(1, weight=1, uniform="g")
+
+        for index, (term, short, full) in enumerate(METRIC_GLOSSARY):
+            row = index // 2
+            col = index % 2
+            self._build_glossary_pill(grid, term, short, full).grid(
+                row=row, column=col, sticky="nsew", padx=(0 if col == 0 else 8, 8 if col == 0 else 0),
+                pady=6,
+            )
+
+    def _build_glossary_pill(self, parent, term: str, short: str, full: str) -> tk.Frame:
+        """A single glossary entry styled as a soft inset chip."""
+        wrapper = tk.Frame(parent, bg=self.colors["surface"])
+        chip = tk.Frame(wrapper, bg=self.colors["surface_soft"])
+        chip.pack(fill="x", padx=0, pady=0)
+
+        # Accent vertical bar on the left
+        tk.Frame(chip, bg=self.colors["accent"], width=3).pack(side="left", fill="y")
+
+        body = tk.Frame(chip, bg=self.colors["surface_soft"])
+        body.pack(side="left", fill="both", expand=True, padx=14, pady=12)
+
+        header = tk.Frame(body, bg=self.colors["surface_soft"])
+        header.pack(fill="x")
+        tk.Label(header, text=term, bg=self.colors["surface_soft"], fg=self.colors["text"],
+                 font=(self.font_body[0], self.font_body[1], "bold")).pack(side="left")
+        tk.Label(header, text=" · " + short, bg=self.colors["surface_soft"],
+                 fg=self.colors["muted"], font=self.font_small).pack(side="left")
+
+        tk.Label(body, text=full, bg=self.colors["surface_soft"], fg=self.colors["muted"],
+                 font=self.font_small, wraplength=520, justify="left", anchor="w").pack(
+            anchor="w", fill="x", pady=(4, 0))
+        return wrapper
 
     def _render_suggestions(self):
         if self.analysis_result is None:

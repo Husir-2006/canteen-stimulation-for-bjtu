@@ -88,21 +88,35 @@ class SimMixin:
 
     def _build_live_metrics(self, parent):
         labels = [
-            ("仿真进度", "minute"), ("当前总队列", "queue"), ("平均等待", "wait"),
-            ("已完成就餐", "served"), ("平均利用率", "util"), ("最拥挤食堂", "busiest"),
+            ("仿真进度", "minute", "已模拟分钟 / 总分钟"),
+            ("当前总队列", "queue", "全食堂排队人数之和（瞬时）"),
+            ("平均等待", "wait", "已完成学生从入队到开始服务的平均时长"),
+            ("已完成就餐", "served", "累计被服务完毕的学生数"),
+            ("平均利用率", "util", "正在服务的窗口占总窗口比例"),
+            ("最拥挤食堂", "busiest", "当前队列最长的食堂名"),
         ]
-        for index, (title, key) in enumerate(labels):
-            card = tk.Frame(parent, bg=self.colors["surface_soft"],
-                            highlightbackground=self.colors["border"], highlightthickness=1)
+        for index, (title, key, hint) in enumerate(labels):
+            outer = tk.Frame(parent, bg=self.colors["bg"])
             r, c = index // 2, index % 2
-            card.grid(row=r, column=c, sticky="nsew", padx=6, pady=6)
+            outer.grid(row=r, column=c, sticky="nsew", padx=6, pady=6)
             parent.grid_columnconfigure(c, weight=1)
             parent.grid_rowconfigure(r, weight=1)
+
+            shadow_br = tk.Frame(outer, bg=self.colors["shadow"])
+            shadow_br.pack(fill="both", expand=True, padx=(0, 3), pady=(0, 3))
+            highlight_tl = tk.Frame(shadow_br, bg=self.colors["surface_soft"])
+            highlight_tl.pack(fill="both", expand=True, padx=(0, 1), pady=(0, 1))
+            card = tk.Frame(highlight_tl, bg=self.colors["surface_soft"])
+            card.pack(fill="both", expand=True, padx=(1, 0), pady=(1, 0))
+
             tk.Label(card, text=title, bg=self.colors["surface_soft"], fg=self.colors["muted"],
-                     font=self.font_small).pack(anchor="w", padx=14, pady=(12, 2))
+                     font=self.font_small).pack(anchor="w", padx=16, pady=(14, 2))
             tk.Label(card, textvariable=self.live_vars[key],
                      bg=self.colors["surface_soft"], fg=self.colors["text"],
-                     font=self.font_stat).pack(anchor="w", padx=14, pady=(0, 12))
+                     font=self.font_stat).pack(anchor="w", padx=16, pady=(0, 4))
+            tk.Label(card, text=hint, bg=self.colors["surface_soft"], fg=self.colors["muted"],
+                     font=self.font_small, wraplength=240, justify="left", anchor="w").pack(
+                anchor="w", padx=16, pady=(0, 14), fill="x")
 
     def _build_log_area(self, parent):
         wrapper = tk.Frame(parent, bg=self.colors["surface_soft"])

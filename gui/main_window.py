@@ -45,20 +45,24 @@ class MainWindow(AnimationMixin, ResultMixin, SimMixin, ConfigMixin, tk.Tk):
     def __init__(self):
         super().__init__()
 
-        # ── Colour palette ────────────────────────────────────────────────────
+        # ── Colour palette ─ Neumorphism (soft 3D) + Flat (vivid solids) ─────
         self.colors = {
-            "bg": "#F5F5F7",
-            "surface": "#FFFFFF",
-            "surface_soft": "#F5F5F7",
-            "text": "#1D1D1F",
-            "muted": "#6E6E73",
-            "border": "#D2D2D7",
-            "accent": "#0071E3",
-            "accent_soft": "#E8F4FE",
-            "accent_alt": "#30D158",
-            "warning": "#FF9500",
-            "danger": "#FF3B30",
-            "shadow": "#C8C8CC",
+            "bg": "#E8ECF1",           # warm cool-grey, neumorphism page
+            "surface": "#FFFFFF",      # card face
+            "surface_soft": "#F2F5F9", # secondary surface
+            "surface_alt": "#FAFBFC",  # subtle inset
+            "text": "#1F2937",         # slate
+            "muted": "#6B7280",        # muted slate
+            "border": "#D1D8E0",       # very soft border
+            "border_soft": "#E5E9EE",  # almost-invisible
+            "accent": "#3B82F6",       # flat vivid blue
+            "accent_soft": "#DBEAFE",  # accent tint
+            "accent_alt": "#10B981",   # flat green
+            "warning": "#F59E0B",      # flat amber
+            "danger": "#EF4444",       # flat red
+            "shadow": "#C7CDD6",       # neumorphism dark shadow
+            "shadow_soft": "#DCE0E7",  # neumorphism light shadow
+            "highlight": "#FFFFFF",    # neumorphism highlight (top-left)
         }
 
         self.title("食堂就餐仿真优化中心")
@@ -97,20 +101,37 @@ class MainWindow(AnimationMixin, ResultMixin, SimMixin, ConfigMixin, tk.Tk):
 
         # ── Config form metadata ──────────────────────────────────────────────
         self.field_specs = [
-            ("基础到达率 (人/分钟)", "arrival_rate", float),
             ("单窗口服务时长 (分钟/人)", "service_time", float),
             ("仿真时长 (分钟)", "sim_duration_minutes", int),
-            ("高峰放大系数", "peak_multiplier", float),
-            ("下课爆发比例", "burst_ratio", float),
+            ("下课前散客率 (人/分钟/食堂)", "background_rate_lunch_per_canteen", float),
+            ("下课后散客率 (人/分钟/食堂)", "background_rate_after_per_canteen", float),
+            ("下课前散客集中时长 (分钟)", "pre_peak_minutes", int),
+            ("下课脉冲扩散 (分钟)", "pulse_spread_minutes", int),
+            ("下课学生去食堂比例", "to_canteen_ratio", float),
             ("动画节奏 (秒)", "tick_sleep", float),
         ]
         self.preset_configs = {
-            "均衡模式": {"arrival_rate": 20.0, "service_time": 0.55, "sim_duration_minutes": 90,
-                         "peak_multiplier": 1.35, "burst_ratio": 0.35, "tick_sleep": 0.025},
-            "高峰压力": {"arrival_rate": 28.0, "service_time": 0.7, "sim_duration_minutes": 100,
-                         "peak_multiplier": 1.65, "burst_ratio": 0.42, "tick_sleep": 0.02},
-            "快速演示": {"arrival_rate": 16.0, "service_time": 0.48, "sim_duration_minutes": 60,
-                         "peak_multiplier": 1.2, "burst_ratio": 0.3, "tick_sleep": 0.012},
+            "默认（午餐高峰）": {
+                "service_time": 0.5, "sim_duration_minutes": 150,
+                "background_rate_lunch_per_canteen": 30.0,
+                "background_rate_after_per_canteen": 12.0,
+                "pre_peak_minutes": 60, "pulse_spread_minutes": 13,
+                "to_canteen_ratio": 0.9, "tick_sleep": 0.02,
+            },
+            "拥堵压力": {
+                "service_time": 0.6, "sim_duration_minutes": 150,
+                "background_rate_lunch_per_canteen": 45.0,
+                "background_rate_after_per_canteen": 18.0,
+                "pre_peak_minutes": 60, "pulse_spread_minutes": 8,
+                "to_canteen_ratio": 0.95, "tick_sleep": 0.02,
+            },
+            "快速演示": {
+                "service_time": 0.5, "sim_duration_minutes": 90,
+                "background_rate_lunch_per_canteen": 25.0,
+                "background_rate_after_per_canteen": 10.0,
+                "pre_peak_minutes": 45, "pulse_spread_minutes": 10,
+                "to_canteen_ratio": 0.9, "tick_sleep": 0.012,
+            },
         }
         self.entries: dict[str, ttk.Entry] = {}
 
@@ -168,34 +189,36 @@ class MainWindow(AnimationMixin, ResultMixin, SimMixin, ConfigMixin, tk.Tk):
     def _setup_styles(self):
         s = ttk.Style(self)
         s.theme_use("clam")
+        # Flat vivid accent button
         s.configure("Accent.TButton", background=self.colors["accent"], foreground="#FFFFFF",
-                    borderwidth=0, padding=(20, 10), font=self.font_body)
+                    borderwidth=0, padding=(22, 11), font=self.font_body)
         s.map("Accent.TButton",
-              background=[("active", "#0077ED"), ("pressed", "#006AD6"), ("disabled", "#A0C4F1")],
-              foreground=[("disabled", "#F5F5F7")])
+              background=[("active", "#2563EB"), ("pressed", "#1D4ED8"), ("disabled", "#A6BFE8")],
+              foreground=[("disabled", "#F2F5F9")])
+        # Neumorphism soft button: blends with bg, slight inset on press
         s.configure("Soft.TButton", background=self.colors["surface_soft"],
-                    foreground=self.colors["text"], borderwidth=0, padding=(18, 10), font=self.font_body)
+                    foreground=self.colors["text"], borderwidth=0, padding=(20, 11), font=self.font_body)
         s.map("Soft.TButton",
-              background=[("active", "#E8E8ED"), ("pressed", "#DCDCE0"), ("disabled", "#F5F5F7")],
-              foreground=[("disabled", "#AEAEB2")])
+              background=[("active", "#E5E9EE"), ("pressed", "#D8DCE3"), ("disabled", "#F2F5F9")],
+              foreground=[("disabled", "#A0A6B0")])
         s.configure("Danger.TButton", background=self.colors["danger"], foreground="#FFFFFF",
-                    borderwidth=0, padding=(18, 10), font=self.font_body)
+                    borderwidth=0, padding=(20, 11), font=self.font_body)
         s.map("Danger.TButton",
-              background=[("active", "#E02B20"), ("pressed", "#C72520"), ("disabled", "#F5A5A0")])
+              background=[("active", "#DC2626"), ("pressed", "#B91C1C"), ("disabled", "#F5A5A0")])
         s.configure("Thin.Horizontal.TProgressbar",
-                    troughcolor="#E8E8ED", bordercolor="#E8E8ED",
+                    troughcolor=self.colors["surface_soft"], bordercolor=self.colors["surface_soft"],
                     background=self.colors["accent"],
                     lightcolor=self.colors["accent"], darkcolor=self.colors["accent"])
         s.configure("Vertical.TScrollbar",
                     background=self.colors["surface_soft"], troughcolor=self.colors["bg"],
                     bordercolor=self.colors["bg"], arrowcolor=self.colors["muted"], relief="flat")
-        s.configure("Treeview", rowheight=34, font=self.font_body,
+        s.configure("Treeview", rowheight=36, font=self.font_body,
                     background=self.colors["surface"], foreground=self.colors["text"],
                     fieldbackground=self.colors["surface"], borderwidth=0)
         s.configure("Treeview.Heading",
                     font=(self.font_body[0], self.font_body[1], "bold"),
                     background=self.colors["surface_soft"], foreground=self.colors["muted"],
-                    relief="flat", padding=(8, 8))
+                    relief="flat", padding=(10, 10))
         s.map("Treeview",
               background=[("selected", self.colors["accent_soft"])],
               foreground=[("selected", self.colors["text"])])
@@ -236,10 +259,14 @@ class MainWindow(AnimationMixin, ResultMixin, SimMixin, ConfigMixin, tk.Tk):
         self._on_tab_select(0)
 
     def _build_header(self, parent):
-        border = tk.Frame(parent, bg=self.colors["border"])
-        card = tk.Frame(border, bg=self.colors["surface"])
-        card.pack(fill="both", expand=True, padx=1, pady=1)
-        border.pack(fill="x")
+        wrapper = tk.Frame(parent, bg=self.colors["bg"])
+        wrapper.pack(fill="x")
+        shadow_br = tk.Frame(wrapper, bg=self.colors["shadow"])
+        shadow_br.pack(fill="both", expand=True, padx=(0, 3), pady=(0, 3))
+        highlight_tl = tk.Frame(shadow_br, bg=self.colors["surface_soft"])
+        highlight_tl.pack(fill="both", expand=True, padx=(0, 1), pady=(0, 1))
+        card = tk.Frame(highlight_tl, bg=self.colors["surface"])
+        card.pack(fill="both", expand=True, padx=(1, 0), pady=(1, 0))
 
         inner = tk.Frame(card, bg=self.colors["surface"])
         inner.pack(fill="both", expand=True, padx=32, pady=26)
@@ -259,9 +286,9 @@ class MainWindow(AnimationMixin, ResultMixin, SimMixin, ConfigMixin, tk.Tk):
         self.hero_canvas = tk.Canvas(inner, width=240, height=110,
                                      bg=self.colors["surface"], highlightthickness=0, bd=0)
         self.hero_canvas.pack(side="right", padx=(24, 0))
-        self.hero_canvas.create_oval(10, 15, 90, 95, fill="#E8F4FE", outline="")
-        self.hero_canvas.create_oval(70, 5, 170, 105, fill="#F0FAFA", outline="")
-        self.hero_canvas.create_oval(148, 22, 228, 102, fill="#F0FAF5", outline="")
+        self.hero_canvas.create_oval(10, 15, 90, 95, fill="#DBEAFE", outline="")
+        self.hero_canvas.create_oval(70, 5, 170, 105, fill="#E5F4FF", outline="")
+        self.hero_canvas.create_oval(148, 22, 228, 102, fill="#DCFCE7", outline="")
         self.hero_canvas.create_text(119, 30, text="Queue Flow", fill=self.colors["accent"], font=self.font_small)
         self.hero_canvas.create_text(119, 56, text="Smooth Metrics", fill=self.colors["text"], font=self.font_section)
         self.hero_canvas.create_text(119, 82, text="Scroll All Results", fill=self.colors["muted"], font=self.font_small)
@@ -272,21 +299,33 @@ class MainWindow(AnimationMixin, ResultMixin, SimMixin, ConfigMixin, tk.Tk):
         ]
 
     def _make_card(self, parent, title: str, subtitle: str | None = None):
-        outer = tk.Frame(parent, bg=self.colors["border"])
-        card = tk.Frame(outer, bg=self.colors["surface"])
-        card.pack(fill="both", expand=True, padx=1, pady=1)
+        """Neumorphism card: soft drop shadow on bottom-right, faint highlight on top-left."""
+        wrapper = tk.Frame(parent, bg=self.colors["bg"])
+
+        # Bottom-right drop shadow (the "pressed-out" depth)
+        shadow_br = tk.Frame(wrapper, bg=self.colors["shadow"])
+        shadow_br.pack(fill="both", expand=True, padx=(0, 3), pady=(0, 3))
+
+        # Top-left highlight wrap (subtle lift against bg)
+        highlight_tl = tk.Frame(shadow_br, bg=self.colors["surface_soft"])
+        highlight_tl.pack(fill="both", expand=True, padx=(0, 1), pady=(0, 1))
+
+        # The actual card surface
+        card = tk.Frame(highlight_tl, bg=self.colors["surface"])
+        card.pack(fill="both", expand=True, padx=(1, 0), pady=(1, 0))
+
         inner = tk.Frame(card, bg=self.colors["surface"])
-        inner.pack(fill="both", expand=True, padx=24, pady=20)
+        inner.pack(fill="both", expand=True, padx=26, pady=22)
         tk.Label(inner, text=title, bg=self.colors["surface"], fg=self.colors["text"],
                  font=self.font_section).pack(anchor="w")
         if subtitle:
             tk.Label(inner, text=subtitle, bg=self.colors["surface"], fg=self.colors["muted"],
                      font=self.font_small, justify="left", anchor="w",
                      wraplength=900).pack(anchor="w", pady=(4, 0))
-        tk.Frame(inner, bg=self.colors["border"], height=1).pack(fill="x", pady=(14, 0))
+        tk.Frame(inner, bg=self.colors["border_soft"], height=1).pack(fill="x", pady=(14, 0))
         body = tk.Frame(inner, bg=self.colors["surface"])
         body.pack(fill="both", expand=True, pady=(14, 0))
-        return outer, body
+        return wrapper, body
 
     def _make_scrollable(self, parent) -> ScrollableFrame:
         frame = ScrollableFrame(parent, self.colors["bg"])

@@ -47,9 +47,9 @@ class ScrollableFrame(tk.Frame):
 class SegmentedControl(tk.Canvas):
     """Apple-style pill segmented control replacing ttk.Notebook tabs."""
 
-    _SEG_BG = "#E8E8ED"
+    _SEG_BG = "#D8DCE3"
     _SEL_BG = "#FFFFFF"
-    _SEL_BORDER = "#C8C8CC"
+    _SEL_BORDER = "#C7CDD6"
 
     def __init__(self, parent, labels: list[str], on_select,
                  bg: str, text_color: str, muted_color: str, font, **kwargs):
